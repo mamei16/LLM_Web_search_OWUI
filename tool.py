@@ -1,6 +1,6 @@
 """
 LLM Web Search
-version: 0.8.4
+version: 0.8.5
 
 Copyright (C) 2024 mamei16
 
@@ -270,14 +270,14 @@ class Tools:
         self.document_retriever = DocumentRetriever()
 
     @staticmethod
-    def reuse_existing_web_search_results(__user__: dict, __event_emitter__=None):
+    async def reuse_existing_web_search_results(__user__: dict, __event_emitter__=None):
         """
         Choose this tool if existing search results from a previous web search can be used to answer the user's query.
         """
         pass
 
     @staticmethod
-    def no_tool_necessary(__user__: dict, __event_emitter__=None):
+    async def no_tool_necessary(__user__: dict, __event_emitter__=None):
         """
         Choose this tool if you can answer the user without using any tool.
         """
@@ -303,7 +303,7 @@ class Tools:
 
     async def search_web(
             self, query: str, __user__: dict, __event_emitter__=None
-    ) -> str:
+    ) -> list[dict] or str:
         """
         The search tool will search the web and return the results. You must formulate your own search query based on the user's message.
         """
@@ -382,7 +382,8 @@ class Tools:
             if self.valves.keep_results_in_context:
                 escaped_docs_string = katex_escape_str(pretty_docs_string)
                 await emit_message(__event_emitter__, f"\\[ % {escaped_docs_string}\n \\] ")
-            return pretty_docs_string
+            citation_dicts = docs_to_citation_dicts(result_docs)
+            return citation_dicts
         except Exception as exc:
             exception_message = str(exc)
             await emit_status(__event_emitter__,
@@ -1816,6 +1817,15 @@ def docs_to_pretty_str(docs) -> str:
         ret_str += f"{doc.page_content}\n"
         ret_str += f"Source URL: {doc.metadata['source']}\n"
     return ret_str
+
+
+def docs_to_citation_dicts(docs) -> List[dict]:
+    citation_dicts = []
+    for i, doc in enumerate(docs):
+        citation_dicts.append({"link": doc.metadata['source'],
+                               "title": f"Result {i + 1}",
+                               "snippet": doc.page_content})
+    return citation_dicts
 
 
 def html_to_plaintext_doc(html_text: str or bytes, url: str) -> Document:
